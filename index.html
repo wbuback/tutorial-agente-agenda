@@ -1,0 +1,38 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agenda local • BUBA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f4;color:#10131a;font:20px Inter,Arial,sans-serif}main{width:92%;max-width:1200px;margin:auto}header,footer,.row,.bar{display:flex;align-items:center;justify-content:space-between;gap:14px}header{height:100px;border-bottom:1px solid #cdd2d3}b.logo{font-size:34px;letter-spacing:-2px}i{color:#005967;font-style:normal}small,label,footer{font-size:16px;font-weight:600;letter-spacing:.4px}aside{padding-top:36px}h1{font-size:47px;letter-spacing:-2px;margin:7px 0 31px}h2{font-size:30px;letter-spacing:-1px;margin:0}article{background:#101722;color:white;border-radius:22px;padding:36px 32px;min-height:462px}section{display:grid;grid-template-columns:1.21fr 1fr;gap:46px;margin-top:38px}
+label{color:#95dfe4}input,button,a{font:inherit;border:none;border-radius:11px}input{display:block;width:100%;padding:19px 16px;margin:12px 0 15px;color:#10131a;background:#fff;font-size:23px}button,a{cursor:pointer;font-weight:650;padding:13px 19px;background:#8de0de;color:#0c2228;display:inline-block;text-decoration:none}button:hover,a:hover{background:#c0f6f3;color:#10131a}button:active{transform:scale(.97)}#reply{border-top:1px solid #40505b;margin-top:24px;padding-top:22px}p{margin:11px 0 18px;font-size:25px;font-weight:600;line-height:1.3}#cancel{background:none;color:white}#reply small{color:#91dfe0}a{font-size:17px;background:#005967;color:#fff;padding:9px 14px}.row{height:68px;padding:0 12px 0 0;border-top:1px solid #c6cdcd}.row span{width:81px;font:21px monospace}.row strong{flex:1;border-left:4px solid #10131a;padding-left:14px;font-size:21px}.row .free{color:#5c6b6b;font-weight:400;border-left-color:#c6cdcd}.row .saved{border-color:#005967;color:#005967}footer{border-top:1px solid #c6cdcd;margin-top:36px;padding-top:18px;color:#536569}#agenda{margin-top:23px}#notice{color:#005967;font-weight:650;font-size:17px;margin-top:4px} [hidden]{display:none!important}
+@media(max-width:950px){section{grid-template-columns:1fr;gap:0}article{min-height:0;padding:22px}h1{font-size:32px}header{height:76px}input{font-size:17px}small,footer{font-size:13px}.row strong{font-size:17px}.row span{width:57px;font-size:17px}}
+</style>
+<main><header><div><b class="logo">buba<i>.</i></b>　/　IA na Vida Real</div><small>Python　 /　 Agenda local</small></header>
+<section><article><label for="pedido">AGENTE DE AGENDA</label><h1>Qual é o pedido?</h1>
+<form><input autocomplete="off" required maxlength="120" id="pedido" placeholder="Ex.: O que eu tenho às 15h?"><button>Enviar pedido　↗</button></form>
+<div id="reply" aria-live="polite"><small id="tipo">COMO TESTAR</small><p id="msg">Consulte um horário ou peça uma reunião para amanhã.</p><div id="actions" hidden><button id="ok">Confirmar</button> <button id="cancel">Cancelar</button></div></div></article>
+<aside><div class="bar"><h2>Amanhã</h2><small id="dia"></small></div><div id="agenda"></div><div id="notice" aria-live="polite"></div></aside></section>
+<footer><span>Dados locais　 /　 Reuniões de 1 hora</span><span>@buback</span></footer></main>
+<script>
+const $=id=>document.getElementById(id)
+let chave=''
+async function listar(){
+ const {eventos,dia,inicio,fim}=await (await fetch('/agenda')).json()
+ $('dia').textContent=dia.split('-').reverse().join('/')
+ $('agenda').replaceChildren()
+ for(let h=inicio;h<=fim;h++){
+ let nome=eventos[h],row=document.createElement('div');row.className='row'
+ row.innerHTML='<span>'+h+':00</span><strong></strong>'
+ row.lastChild.textContent=nome||'Livre';row.lastChild.className=nome==='Reunião'?'saved':nome?'':'free'
+ if(nome==='Reunião'){let link=document.createElement('a');link.href='/evento/'+h;link.download='reuniao.ics';link.textContent='Baixar .ics';link.onclick=()=>$('notice').textContent='Importe reuniao.ics no seu calendário.';row.append(link)}
+ $('agenda').append(row)
+ }}
+async function enviar(acao){
+ try{
+ let r=await (await fetch('/'+acao,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto:$('pedido').value,chave})})).json()
+ $('tipo').textContent=({consultar:'CONSULTA',agendar:'PROPOSTA',confirmado:'CONFIRMADO'})[r.tipo]||'AGENDA'
+ $('msg').textContent=r.msg;chave=r.chave||'';$('actions').hidden=!chave;$('ok').textContent='Confirmar '+r.hora+'h';$('notice').textContent='';await listar()
+ }catch{$('msg').textContent='Confira se o programa ainda está aberto.';$('actions').hidden=true}
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();enviar('pedir')}
+$('pedido').oninput=()=>{$('actions').hidden=true;chave=''}
+$('ok').onclick=()=>enviar('confirmar');$('cancel').onclick=()=>enviar('cancelar')
+listar()
+</script></html>
